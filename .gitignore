@@ -1,0 +1,11 @@
+.env
+__pycache__/
+*.pyc
+*.wav
+*.mp3
+*.mp4
+data/*.db
+data/*.db-wal
+data/*.db-shm
+data/downloads/
+outputs/

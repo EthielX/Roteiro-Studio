@@ -1,0 +1,401 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Roteiro Studio</title>
+  <script>
+    (() => {
+      const saved = localStorage.getItem("roteiro_studio_theme");
+      const theme = saved || (window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
+      document.documentElement.setAttribute("data-theme", theme);
+    })();
+  </script>
+  <link rel="stylesheet" href="/assets/styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Top Header -->
+    <header class="topbar" role="banner">
+      <div class="brand">
+        <button class="brand-mark theme-toggle" id="btn-theme-toggle" type="button" title="Alternar tema claro/escuro" aria-label="Alternar tema claro e escuro" aria-pressed="false">
+          <svg class="icon-sun" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <circle cx="12" cy="12" r="4"></circle>
+            <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"></path>
+          </svg>
+          <svg class="icon-moon" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path>
+          </svg>
+        </button>
+        <div>
+          <h1 class="brand-title">Roteiro Studio</h1>
+        </div>
+      </div>
+
+      <nav class="nav-tabs" role="tablist" aria-label="Navegação principal">
+        <button class="nav-tab is-active" role="tab" aria-selected="true" data-view="roteiros" id="tab-roteiros">
+          Roteiros
+          <span class="tab-count" id="nav-count-scripts">0</span>
+        </button>
+        <button class="nav-tab" role="tab" aria-selected="false" data-view="estilo" id="tab-estilo">
+          Estilo &amp; Instagram
+          <span class="tab-count" id="nav-count-examples">0</span>
+        </button>
+        <button class="nav-tab" role="tab" aria-selected="false" data-view="jobs" id="tab-jobs">
+          Jobs &amp; API
+          <span class="tab-count" id="nav-count-jobs">0</span>
+        </button>
+      </nav>
+
+      <div class="topbar-actions">
+        <button class="btn btn-primary" id="btn-open-batch-modal" type="button">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
+          <span>Gerar 10 Roteiros</span>
+        </button>
+        <button class="btn btn-ghost btn-icon" id="btn-open-auth" type="button" title="Configurar chave X-API-Key" aria-label="Configurar chave de acesso">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 2l-2 2m-7.61 7.61a5.5 5.5 0 1 1-7.778 7.778 5.5 5.5 0 0 1 7.777-7.777zm0 0L15.5 7.5m0 0l3 3L22 7l-3-3m-3.5 3.5L19 4"/></svg>
+        </button>
+      </div>
+    </header>
+
+    <!-- Permission / API Key Banner -->
+    <section class="auth-gate is-hidden" id="auth-gate" aria-live="polite">
+      <div class="auth-card">
+        <h2>Autenticação necessária</h2>
+        <p class="muted">
+          Informe a chave <code>API_KEY</code> definida no arquivo <code>.env</code> para conectar a interface ao backend local.
+        </p>
+        <form id="auth-form" class="auth-form">
+          <label class="sr-only" for="input-api-key">Chave X-API-Key</label>
+          <input id="input-api-key" type="password" class="input" placeholder="rtk_..." autocomplete="off" required />
+          <button type="submit" class="btn btn-primary">Conectar</button>
+        </form>
+        <p class="form-error is-hidden" id="auth-error"></p>
+      </div>
+    </section>
+
+    <!-- Global Toast / Active Job Bar -->
+    <div class="status-banner is-hidden" id="active-job-banner" role="status" aria-live="polite">
+      <span class="spinner" aria-hidden="true"></span>
+      <span id="active-job-text">Processando tarefa na nuvem via Gemini...</span>
+    </div>
+
+    <!-- Main Workspace -->
+    <main class="main-content" id="main-workspace">
+      <!-- VIEW 1: ROTEIROS -->
+      <section class="view-panel" id="view-roteiros" role="tabpanel" aria-labelledby="tab-roteiros">
+        <div class="toolbar">
+          <div class="toolbar-group">
+            <label class="field-inline">
+              <span class="field-label">Lote</span>
+              <select id="filter-date" class="select" aria-label="Filtrar por data do lote">
+                <option value="">Todas as datas</option>
+              </select>
+            </label>
+
+            <div class="segmented" role="group" aria-label="Filtrar por status">
+              <button type="button" class="seg-btn is-active" data-status="">Todos</button>
+              <button type="button" class="seg-btn" data-status="draft">Rascunho</button>
+              <button type="button" class="seg-btn" data-status="approved">Aprovados</button>
+              <button type="button" class="seg-btn" data-status="recorded">Gravados</button>
+              <button type="button" class="seg-btn" data-status="rejected">Rejeitados</button>
+            </div>
+
+            <label class="field-inline">
+              <span class="field-label">Intenção</span>
+              <select id="filter-intent" class="select" aria-label="Filtrar por intenção">
+                <option value="">Todas</option>
+                <option value="tecnico">Técnico</option>
+                <option value="historia">História</option>
+                <option value="cta">CTA</option>
+              </select>
+            </label>
+          </div>
+
+          <div class="toolbar-group">
+            <input id="filter-search" type="search" class="input input-search" placeholder="Buscar por título ou palavra..." aria-label="Buscar roteiros" />
+            <button class="btn btn-secondary" id="btn-export-batch-md" type="button" title="Baixar pacote consolidado em Markdown">
+              Exportar Lote (.md)
+            </button>
+          </div>
+        </div>
+
+        <!-- Summary KPI Strip -->
+        <div class="kpi-strip" id="kpi-strip" aria-label="Resumo do lote">
+          <div class="kpi-item"><span class="kpi-label">Exibidos</span><strong class="kpi-val" id="kpi-total">0</strong></div>
+          <div class="kpi-item"><span class="kpi-label">Rascunhos</span><strong class="kpi-val" id="kpi-draft">0</strong></div>
+          <div class="kpi-item"><span class="kpi-label">Aprovados</span><strong class="kpi-val kpi-approved" id="kpi-approved">0</strong></div>
+          <div class="kpi-item"><span class="kpi-label">Gravados</span><strong class="kpi-val kpi-recorded" id="kpi-recorded">0</strong></div>
+        </div>
+
+        <!-- Split Editorial Desk -->
+        <div class="desk-layout">
+          <aside class="script-list-pane" aria-label="Lista de roteiros">
+            <div id="script-list" class="script-list"></div>
+          </aside>
+
+          <section class="editor-pane" aria-label="Editor de roteiro">
+            <div id="editor-empty" class="empty-state">
+              <h3>Selecione um roteiro à esquerda</h3>
+              <p class="muted">Ou clique em <strong>Gerar 10 Roteiros</strong> para criar um novo lote inédito na nuvem via Gemini.</p>
+            </div>
+
+            <div id="editor-body" class="editor-body is-hidden">
+              <div class="editor-head">
+                <div class="editor-meta-row">
+                  <span class="badge" id="ed-badge-intent">tecnico</span>
+                  <span class="badge" id="ed-badge-status">draft</span>
+                  <span class="mono muted" id="ed-meta-id"></span>
+                  <span class="mono muted" id="ed-meta-rev"></span>
+                </div>
+                <div class="editor-actions-top">
+                  <button class="btn btn-secondary btn-sm" id="btn-copy-tts" type="button">Copiar p/ TTS</button>
+                  <button class="btn btn-secondary btn-sm" id="btn-export-txt" type="button">Baixar .txt</button>
+                  <button class="btn btn-danger-ghost btn-sm" id="btn-delete-script" type="button">Excluir</button>
+                </div>
+              </div>
+
+              <div class="editor-fields">
+                <label class="field-stack">
+                  <span class="field-label">Título interno</span>
+                  <input id="ed-title" type="text" class="input input-title" />
+                </label>
+
+                <div class="field-row-2">
+                  <label class="field-stack">
+                    <span class="field-label">Intenção</span>
+                    <select id="ed-intent" class="select">
+                      <option value="tecnico">Técnico / Didático</option>
+                      <option value="historia">Storytelling / Caso Real</option>
+                      <option value="cta">CTA / Oferta Direta</option>
+                    </select>
+                  </label>
+                  <label class="field-stack">
+                    <span class="field-label">Duração alvo (segundos)</span>
+                    <input id="ed-target-sec" type="number" min="15" max="180" class="input mono" />
+                  </label>
+                </div>
+
+                <label class="field-stack">
+                  <div class="label-between">
+                    <span class="field-label">Texto falado com pontuação fonética (pronto para TTS)</span>
+                    <span class="speech-meter mono" id="ed-speech-meter">0 palavras · ~0s</span>
+                  </div>
+                  <textarea id="ed-content" class="textarea textarea-script" rows="10" spellcheck="true"></textarea>
+                </label>
+
+                <div id="ed-qa-box" class="qa-box is-hidden" role="alert"></div>
+
+                <label class="field-stack">
+                  <span class="field-label">Observações / Notas de gravação</span>
+                  <input id="ed-notes" type="text" class="input" placeholder="Ex.: Ajustar número de kits antes de gravar..." />
+                </label>
+              </div>
+
+              <!-- Save + Status Workflow Bar -->
+              <div class="editor-footer">
+                <div class="status-buttons">
+                  <button class="btn btn-success" data-set-status="approved" type="button">Aprovar</button>
+                  <button class="btn btn-info" data-set-status="recorded" type="button">Marcar Gravado</button>
+                  <button class="btn btn-outline-danger" data-set-status="rejected" type="button">Rejeitar</button>
+                  <button class="btn btn-secondary" data-set-status="draft" type="button">Voltar p/ Rascunho</button>
+                </div>
+                <button class="btn btn-primary" id="btn-save-script" type="button">Salvar alterações</button>
+              </div>
+
+              <!-- AI Single Script Regeneration Box -->
+              <div class="regen-bar">
+                <label class="field-stack regen-input-wrap">
+                  <span class="field-label">Regenerar este roteiro com Gemini (opcional: instrução de ajuste)</span>
+                  <input id="ed-regen-instruction" type="text" class="input" placeholder="Ex.: Deixe mais curto (~35s), mais energético e com chamada direta..." />
+                </label>
+                <button class="btn btn-accent" id="btn-regen-script" type="button">Regenerar com IA</button>
+              </div>
+            </div>
+          </section>
+        </div>
+      </section>
+
+      <!-- VIEW 2: ESTILO & INSTAGRAM -->
+      <section class="view-panel is-hidden" id="view-estilo" role="tabpanel" aria-labelledby="tab-estilo">
+        <div class="two-col-grid">
+          <!-- Left: Instagram Ingestion + Examples -->
+          <div class="col-stack">
+            <section class="panel">
+              <div class="panel-head">
+                <div>
+                  <h2>Importar estilo via Instagram</h2>
+                  <p class="muted">Cole de 1 a 20 links de Reels/vídeos públicos (um por linha). O backend baixa, transcreve via IA na nuvem e classifica automaticamente.</p>
+                </div>
+              </div>
+              <form id="instagram-form" class="field-stack">
+                <label class="sr-only" for="ig-urls">URLs do Instagram</label>
+                <textarea id="ig-urls" class="textarea mono" rows="4" placeholder="https://www.instagram.com/reel/EXEMPLO1/&#10;https://www.instagram.com/reel/EXEMPLO2/"></textarea>
+                <div class="row-between">
+                  <label class="checkbox-label">
+                    <input type="checkbox" id="ig-rebuild" checked />
+                    <span>Reconstruir Manual de Tom de Voz automaticamente após importar</span>
+                  </label>
+                  <button type="submit" class="btn btn-primary" id="btn-ingest-ig">Importar &amp; Transcrever</button>
+                </div>
+              </form>
+            </section>
+
+            <section class="panel">
+              <div class="panel-head">
+                <div>
+                  <h2>Exemplos reais curados (Few-Shot)</h2>
+                  <p class="muted">Transcrições literais usadas como referência direta na hora de escrever novos roteiros.</p>
+                </div>
+                <button class="btn btn-secondary btn-sm" id="btn-toggle-add-example" type="button">+ Adicionar manual</button>
+              </div>
+
+              <form id="add-example-form" class="subform is-hidden">
+                <div class="field-row-2">
+                  <label class="field-stack">
+                    <span class="field-label">Intenção</span>
+                    <select id="ex-intent" class="select">
+                      <option value="tecnico">Técnico</option>
+                      <option value="historia">História</option>
+                      <option value="cta">CTA</option>
+                    </select>
+                  </label>
+                  <label class="field-stack">
+                    <span class="field-label">Título</span>
+                    <input id="ex-title" type="text" class="input" placeholder="Ex.: Bastidor instalação 80kW" required />
+                  </label>
+                </div>
+                <label class="field-stack">
+                  <span class="field-label">Transcrição literal da fala</span>
+                  <textarea id="ex-content" class="textarea" rows="4" placeholder="Cole aqui a fala exata com gírias e pausas..." required></textarea>
+                </label>
+                <div class="row-end">
+                  <button type="button" class="btn btn-ghost btn-sm" id="btn-cancel-example">Cancelar</button>
+                  <button type="submit" class="btn btn-primary btn-sm">Salvar exemplo</button>
+                </div>
+              </form>
+
+              <div id="examples-list" class="examples-list"></div>
+            </section>
+          </div>
+
+          <!-- Right: Manual de Tom de Voz Editor -->
+          <section class="panel panel-sticky">
+            <div class="panel-head">
+              <div>
+                <h2>Manual de Tom de Voz</h2>
+                <p class="muted" id="manual-updated-at">Carregando...</p>
+              </div>
+              <button class="btn btn-accent btn-sm" id="btn-rebuild-manual" type="button">Reconstruir via Gemini</button>
+            </div>
+
+            <form id="profile-form" class="field-stack">
+              <div class="field-row-2">
+                <label class="field-stack">
+                  <span class="field-label">Cliente / Persona</span>
+                  <input id="prof-client" type="text" class="input" required />
+                </label>
+                <label class="field-stack">
+                  <span class="field-label">CTA padrão</span>
+                  <input id="prof-cta" type="text" class="input" required />
+                </label>
+              </div>
+              <label class="field-stack">
+                <span class="field-label">Contexto de nicho</span>
+                <input id="prof-niche" type="text" class="input" required />
+              </label>
+              <label class="field-stack">
+                <span class="field-label">Manual completo (Markdown)</span>
+                <textarea id="prof-manual" class="textarea textarea-manual mono" rows="18" required></textarea>
+              </label>
+              <div class="row-end">
+                <button type="submit" class="btn btn-primary" id="btn-save-profile">Salvar Manual</button>
+              </div>
+            </form>
+          </section>
+        </div>
+      </section>
+
+      <!-- VIEW 3: JOBS & API -->
+      <section class="view-panel is-hidden" id="view-jobs" role="tabpanel" aria-labelledby="tab-jobs">
+        <div class="two-col-grid">
+          <section class="panel">
+            <div class="panel-head">
+              <div>
+                <h2>Jobs assíncronos recentes</h2>
+                <p class="muted">Acompanhe gerações em lote, ingestões do Instagram e reconstruções de manual.</p>
+              </div>
+              <button class="btn btn-secondary btn-sm" id="btn-refresh-jobs" type="button">Atualizar</button>
+            </div>
+            <div id="jobs-list" class="jobs-list"></div>
+          </section>
+
+          <section class="panel">
+            <div class="panel-head">
+              <div>
+                <h2>Integração REST (n8n / WhatsApp / Apps)</h2>
+                <p class="muted">Esta interface consome a mesma API REST disponível para automações externas.</p>
+              </div>
+            </div>
+            <div class="api-info-list">
+              <div class="api-info-row">
+                <span class="field-label">Documentação interativa (Swagger UI)</span>
+                <a href="/docs" target="_blank" rel="noopener" class="link-inline">/docs ↗</a>
+              </div>
+              <div class="api-info-row">
+                <span class="field-label">Especificação OpenAPI 3.1</span>
+                <a href="/openapi.json" target="_blank" rel="noopener" class="link-inline">/openapi.json ↗</a>
+              </div>
+              <div class="api-info-row">
+                <span class="field-label">Healthcheck</span>
+                <a href="/health" target="_blank" rel="noopener" class="link-inline">/health ↗</a>
+              </div>
+            </div>
+            <pre class="code-snippet"><code>POST /api/v1/batches
+Header: X-API-Key: &lt;sua_chave_do_.env&gt;
+Body: { "count": 10, "campaign": "Campanha promocional de lançamento", "sync": false }</code></pre>
+          </section>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- Modal: Gerar Lote Diário -->
+  <div class="modal-backdrop is-hidden" id="batch-modal" role="dialog" aria-modal="true" aria-labelledby="batch-modal-title">
+    <div class="modal-card">
+      <div class="modal-head">
+        <h2 id="batch-modal-title">Gerar Lote de Roteiros (Gemini)</h2>
+        <button class="btn btn-ghost btn-icon" id="btn-close-batch-modal" type="button" aria-label="Fechar modal">✕</button>
+      </div>
+      <form id="batch-form" class="field-stack">
+        <div class="field-row-2">
+          <label class="field-stack">
+            <span class="field-label">Quantidade de roteiros (máx. 10)</span>
+            <input id="batch-count" type="number" min="1" max="10" value="10" class="input mono" required />
+          </label>
+          <label class="field-stack">
+            <span class="field-label">Data do lote</span>
+            <input id="batch-date" type="date" class="input mono" required />
+          </label>
+        </div>
+        <label class="field-stack">
+          <span class="field-label">Filtro de campanha ou restrição do dia (opcional)</span>
+          <textarea id="batch-campaign" class="textarea" rows="3" placeholder="Ex.: Focar em benefícios práticos, objeções comuns e chamada direta para o link da bio."></textarea>
+        </label>
+        <p class="muted small">
+          A memória consulta os últimos 60 roteiros gerados para garantir temas e ganchos inéditos.
+        </p>
+        <div class="row-end">
+          <button type="button" class="btn btn-ghost" id="btn-cancel-batch">Cancelar</button>
+          <button type="submit" class="btn btn-primary" id="btn-submit-batch">Gerar na nuvem</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Toast Container -->
+  <div class="toast-region" id="toast-region" aria-live="polite" aria-atomic="true"></div>
+
+  <script src="/assets/app.js" defer></script>
+</body>
+</html>
